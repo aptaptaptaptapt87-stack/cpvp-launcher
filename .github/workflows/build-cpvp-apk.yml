@@ -1,0 +1,73 @@
+name: Build CPVP APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - name: Meu repositorio (tem o patch)
+        uses: actions/checkout@v4
+        with:
+          path: bootstrap
+
+      - name: Codigo do Amethyst (versao fixa)
+        uses: actions/checkout@v4
+        with:
+          repository: AngelAuraMC/Amethyst-Android
+          ref: 9423d6054115767b56de7ed0b83ed18fc1eba3c2
+          submodules: recursive
+          path: src
+
+      - name: Aplicar patch CPVP
+        working-directory: src
+        run: git apply --whitespace=nowarn ../bootstrap/CPVP-Launcher-changes.patch
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Java 8 embutido (opcional)
+        continue-on-error: true
+        uses: dawidd6/action-download-artifact@v9
+        with:
+          workflow: build.yml
+          path: src/app_pojavlauncher/src/main/assets/components/jre
+          workflow_conclusion: completed
+          repo: AngelAuraMC/angelauramc-openjdk-build
+          branch: buildjre8
+          name: jre8-pojav
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          validate-wrappers: false
+          gradle-version: "9.6.1"
+
+      - name: Compilar APK
+        working-directory: src
+        run: |
+          ./scripts/languagelist_updater.sh
+          mkdir out
+          gradle :app_pojavlauncher:assembleRelease
+          mv app_pojavlauncher/build/outputs/apk/release/app_pojavlauncher-release.apk out/CPVP-Launcher.apk
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CPVP-Launcher-APK
+          path: src/out/CPVP-Launcher.apk
+
+      - name: Publicar em Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: cpvp-build-${{ github.run_number }}
+          name: CPVP Launcher build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: src/out/CPVP-Launcher.apk
+          make_latest: true
