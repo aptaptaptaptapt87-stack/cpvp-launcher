@@ -1,0 +1,37 @@
+name: Build CPVP Client packs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Gerar pacotes de mods (Modrinth, Minecraft 1.21.11, Fabric)
+        env:
+          CPVP_BUILD: ${{ github.run_number }}
+        run: python3 make_cpvp_packs.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CPVP-Client-packs
+          path: out/*.mrpack
+
+      - name: Publicar em Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: cpvp-client-${{ github.run_number }}
+          name: CPVP Client packs build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: out/*.mrpack
+          make_latest: false
+          body: |
+            Pacotes de mods para o CPVP Launcher (Minecraft 1.21.11, Fabric).
+            CPVP-Client.mrpack = pacote seguro. CPVP-Client-Sodium.mrpack = com Sodium (experimental).
+            No launcher: Perfis > Criar novo perfil > Modpack > Import Zip or mrpack.
